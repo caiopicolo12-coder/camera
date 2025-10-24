@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interface de Câmera</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; padding: 20px; }
+        video { width: 100%; max-width: 400px; border: 1px solid #ccc; }
+        button { margin: 10px; padding: 10px 20px; font-size: 16px; }
+        #resultado { margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <h1>Interface de Câmera</h1>
+    <button id="iniciarCamera">Iniciar Câmera</button>
+    <button id="tirarFoto" disabled>Tirar Foto</button>
+    <video id="video" autoplay></video>
+    <canvas id="canvas" style="display: none;"></canvas>
+    <div id="resultado"></div>
+
+    <script>
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const iniciarCameraBtn = document.getElementById('iniciarCamera');
+        const tirarFotoBtn = document.getElementById('tirarFoto');
+        const resultadoDiv = document.getElementById('resultado');
+
+        let stream;
+
+        // Iniciar câmera
+        iniciarCameraBtn.addEventListener('click', async () => {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                video.srcObject = stream;
+                tirarFotoBtn.disabled = false;
+                iniciarCameraBtn.disabled = true;
+            } catch (error) {
+                alert('Erro ao acessar a câmera: ' + error.message);
+            }
+        });
+
+        // Tirar foto e enviar para n8n
+        tirarFotoBtn.addEventListener('click', () => {
+            const context = canvas.getContext('2d');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            context.drawImage(video, 0, 0);
+
+            // Converter para base64
+            const imageData = canvas.toDataURL('image/jpeg');
+
+            // Enviar para o webhook do n8n (substitua pela URL real do seu n8n)
+            fetch('https://caiopicolo.app.n8n.cloud/webhook-test/camera', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ image: imageData })
+            })
+            .then(response => response.json())
+            .then(data => {
+                // Assumindo que o n8n retorna a descrição da IA
+                resultadoDiv.innerHTML = '<p>Descrição da IA: ' + data.description + '</p>';
+            })
+            .catch(error => {
+                resultadoDiv.innerHTML = '<p>Erro ao enviar foto: ' + error.message + '</p>';
+            });
+
+            // Parar câmera após tirar foto
+            stream.getTracks().forEach(track => track.stop());
+            tirarFotoBtn.disabled = true;
+            iniciarCameraBtn.disabled = false;
+        });
+    </script>
+</body>
+</html>
